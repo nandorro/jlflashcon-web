@@ -92,3 +92,10 @@ dialog.wide menu button{width:auto}
 .clip label{display:flex;align-items:center;gap:8px;font-size:22px}
 dialog .clip input{width:5.2ch;margin:0;padding:12px 8px;font-size:40px;text-align:center;border-radius:12px}
 #dlg-iph menu button{padding:14px 22px;font-size:18px}
+/* gestos tactiles en pantalla completa: capa sobre el iframe (deja libre abajo la barra de YouTube) */
+#touch{display:none;position:absolute;left:0;right:0;top:0;bottom:18%;z-index:4}
+#vmsg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:6;background:#000b;color:#fff;padding:10px 18px;border-radius:12px;font-size:24px;pointer-events:none}
+.stage:fullscreen,.stage:-webkit-full-screen{touch-action:none;overflow:hidden}
+@media (pointer:coarse){
+  .stage:fullscreen .player:has(iframe) ~ #touch{display:block}
+}

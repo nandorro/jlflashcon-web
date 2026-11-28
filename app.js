@@ -86,7 +86,7 @@ async function playLocal(id) {
   } catch (e) { setStatus("Servidor: " + e.message + " — uso el reproductor de YouTube."); playEmbed(id); }
 }
 function playEmbed(id) {
-  $("player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1"
+  $("player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1"
     title="Reproductor" credentialless allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
     referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 }
@@ -102,7 +102,7 @@ function play(id, userClick = true) {
   if (opened) {
     $("player").innerHTML = `<div class="ph"><a href="${embedUrl(id)}" target="_blank" rel="noopener" style="color:inherit">▶ Abierto sin anuncios en otra pestaña<br><small>pulsa aquí para abrirlo de nuevo</small></a></div>`;
   } else {
-    $("player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1"
+    $("player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1"
       title="Reproductor" credentialless allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   }
@@ -455,13 +455,19 @@ window.__jl = { st, search, loadPlaylist, download, play, videoId, playlistId, r
   const $ = (id) => document.getElementById(id);
   const stage = $("stage");
   const isFs = () => document.fullscreenElement === stage || document.webkitFullscreenElement === stage;
-  let fill = false;
+  let fill = false, zoom = 1; // zoom: pellizco con dos dedos, de 1x a 4x
   function apply() {
-    const on = fill && isFs();
+    const full = isFs(), on = fill && full;
     stage.classList.toggle("fill", on);
+    if (!full) zoom = 1;
     const W = innerWidth, H = innerHeight, r = W / H, k = 16 / 9;
-    const f = $("player").querySelector("iframe");
-    if (f) { f.style.transformOrigin = "50% 50%"; f.style.transform = on ? `scale(${Math.max(r / k, k / r)})` : ""; }
+    const f = $("player").querySelector("iframe, video");
+    if (!f) return;
+    // el iframe no sabe recortar solo, asi que "llenar" tambien se hace escalando
+    const base = on && f.tagName === "IFRAME" ? Math.max(r / k, k / r) : 1;
+    const s = base * (full ? zoom : 1);
+    f.style.transformOrigin = "50% 50%";
+    f.style.transform = s !== 1 ? `scale(${s})` : "";
   }
   const setFill = (v) => { fill = v; apply(); };
   $("z-in").onclick = () => setFill(true);
@@ -480,15 +486,51 @@ window.__jl = { st, search, loadPlaylist, download, play, videoId, playlistId, r
     if (!isFs() || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
     if (e.key === "+") setFill(true); else if (e.key === "-") setFill(false);
   });
-  let d0 = 0, fired = false;
+  /* Gestos en pantalla completa (tactil): separar dos dedos = zoom in, juntarlos = zoom out;
+     un dedo hacia arriba = subir volumen, hacia abajo = bajarlo. Sobre el reproductor de YouTube hace falta una capa
+     transparente (#touch) porque el iframe se queda los toques; un toque en ella pausa / reanuda. */
+  let vol = 100, paused = false, d0 = 0, z0 = 1, y0 = 0, x0 = 0, v0 = 100, mode = "";
+  const yt = (func, args = []) => {
+    const f = $("player").querySelector("iframe");
+    if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+  };
+  let tMsg = 0;
+  const showVol = () => {
+    const m = $("vmsg"); m.textContent = `🔊 ${vol}%`; m.hidden = false;
+    clearTimeout(tMsg); tMsg = setTimeout(() => { m.hidden = true; }, 900);
+  };
+  const setVol = (v) => {
+    vol = Math.max(0, Math.min(100, Math.round(v)));
+    const video = $("player").querySelector("video");
+    if (video) { video.muted = false; video.volume = vol / 100; } else { yt("unMute"); yt("setVolume", [vol]); }
+    showVol();
+  };
+  new MutationObserver(() => { vol = 100; paused = false; zoom = 1; }).observe($("player"), { childList: true });
   const dist = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-  stage.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { d0 = dist(e); fired = false; } }, { passive: true });
-  stage.addEventListener("touchmove", (e) => {
-    if (e.touches.length === 2 && !fired && d0 > 10 && isFs()) {
-      const q = dist(e) / d0;
-      if (q > 1.2) { setFill(true); fired = true; } else if (q < 0.83) { setFill(false); fired = true; }
+  stage.addEventListener("touchstart", (e) => {
+    if (!isFs() || e.target.closest("#zbar")) { mode = "off"; return; }
+    if (e.touches.length === 2) { mode = "pinch"; d0 = dist(e); z0 = zoom; }
+    else if (e.touches.length === 1) {
+      mode = "tap"; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      const video = $("player").querySelector("video");
+      v0 = video ? Math.round(video.volume * 100) : vol;
     }
   }, { passive: true });
+  stage.addEventListener("touchmove", (e) => {
+    if (!isFs() || mode === "off") return;
+    e.preventDefault();
+    if (e.touches.length === 2 && d0 > 10) {
+      mode = "pinch"; zoom = Math.max(1, Math.min(4, z0 * dist(e) / d0)); apply();
+    } else if (e.touches.length === 1 && mode !== "pinch") {
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (mode === "tap" && Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.3) mode = "vol";
+      if (mode === "vol") setVol(v0 - dy / (innerHeight * 0.7) * 100); // recorrer el 70% de la pantalla = 0..100%
+    }
+  }, { passive: false });
+  stage.addEventListener("touchend", (e) => {
+    if (mode === "tap" && e.target.id === "touch") { paused = !paused; yt(paused ? "pauseVideo" : "playVideo"); e.preventDefault(); }
+    if (!e.touches.length) mode = "";
+  });
 })();
 
 /* ---------- boton ⤢ junto a la URL: zoom del reproductor en 3 niveles (pequeno / mediano / grande) ---------- */
