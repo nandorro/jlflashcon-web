@@ -413,6 +413,19 @@ $("x-url").onclick = () => { resetPlayer(); $("url").focus(); };
 $("x-pl").onclick = () => { $("plurl").value = ""; st.plTok++; $("b-load").disabled = false; if (st.source === "playlist") clearList(); setStatus(""); $("plurl").focus(); };
 $("x-sv").onclick = () => { $("q-video").value = $("a-video").value = ""; cancelSearch("search_video"); $("q-video").focus(); };
 $("x-sl").onclick = () => { $("q-list").value = $("a-list").value = ""; cancelSearch("search_list"); $("q-list").focus(); };
+$("b-musicon").onclick = async () => {
+  const id = st.playing || videoId($("url").value);
+  if (!id) { setStatus("Primero abre un vídeo (▶ Ver)."); return; }
+  if (!st.server) { setStatus("Para subir a Músicon necesitas el servidor de jlflashcon en tu PC (botón ⚙)."); return; }
+  if (st.busy) { setStatus("Ya hay una descarga en curso"); return; }
+  st.busy = true; updateAllButtons();
+  setStatus("Pasando a MP3 y subiendo a tu Músicon… (puede tardar)");
+  try {
+    const r = await fetchJson(`${st.server}/api/musicon?id=${encodeURIComponent(id)}`, 900000);
+    setStatus(r.message);
+  } catch (e) { setStatus("Músicon: " + friendlyError(e.message)); }
+  st.busy = false; updateAllButtons();
+};
 $("b-all-mp3").onclick = () => download(st.entries.filter((e) => e.kind !== "playlist").map((e) => e.id), "mp3");
 $("c-srv").checked = srvMode();
 $("c-srv").onchange = () => { try { localStorage.setItem("jl_srvplay", $("c-srv").checked ? "1" : "0"); } catch (e) {} };

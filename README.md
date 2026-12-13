@@ -47,5 +47,8 @@ se ven en el reproductor (sí se pueden descargar).
 | `manifest.webmanifest`, `sw.js`, `icons/` | Instalación como app (PWA) |
 | `servidor/jlflashcon_server.py` | Servidor de descargas y búsqueda (yt-dlp) |
 
+## Botón 🎵 Músicon
+Pasa a MP3 el vídeo abierto y lo sube a tu Google Drive (`músicon/Biblioteca/Artista/Álbum`). Lo hace el servidor, que necesita en ese PC un remoto de rclone llamado `gdrive` (no hay credenciales en este repositorio).
+
 ## Publicación
 GitHub Pages sirve la rama `main` desde la raíz. Cada `git push` actualiza la web.

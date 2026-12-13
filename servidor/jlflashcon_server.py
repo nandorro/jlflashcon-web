@@ -325,6 +325,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(200, {"url": f"/api/file?id={q['id']}&q={quote(q.get('q', '480p'))}",
                                            "title": f.stem})
                 return self.send_ranged(f)
+            if u.path == "/api/musicon":
+                # escribe en tu Drive: solo si la peticion viene de la web (con Origin permitido)
+                if not self.headers.get("Origin"):
+                    return self.json(403, {"error": "solo desde la web de jlflashcon"})
+                if not ID_RE.match(q.get("id", "")):
+                    return self.json(400, {"error": "petición no válida"})
+                import musicon_drive
+                propio = Path(__file__).resolve().parent / "ffmpeg" / "bin"
+                return self.json(200, {"message": musicon_drive.subir_a_musicon(
+                    q["id"], ffmpeg_dir=propio if propio.exists() else None)})
             if u.path == "/api/download":
                 return self.do_download(q)
             return self.json(404, {"error": "no existe"})
