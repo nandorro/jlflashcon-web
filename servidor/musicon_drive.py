@@ -2,6 +2,7 @@
 La clase Drive es copia de Musicon/drive.py."""
 import configparser
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -126,8 +127,19 @@ class Drive:
         return {f["appProperties"]["mid"]: f["id"] for f in self.listar(q, "id,appProperties")}
 
     def buscar_tema(self, mid):
-        l = self.listar(f"appProperties has {{ key='mid' and value='{_q(mid)}' }} and trashed=false", "id")
+        l = self.listar(f"(appProperties has {{ key='mid' and value='{_q(mid)}' }} or "
+                        f"appProperties has {{ key='m_{_q(mid)}' and value='1' }}) and trashed=false", "id")
         return l[0]["id"] if l else None
+
+    def buscar_cancion(self, clave, segundos):
+        """Fichero que ya es esta cancion, aunque se subiera desde otro sitio."""
+        if not clave:
+            return None
+        for f in self.listar(f"appProperties has {{ key='cancion' and value='{clave}' }} and trashed=false",
+                             "id,appProperties"):
+            if parecidas(int(f["appProperties"].get("seg") or 0), segundos):
+                return f["id"]
+        return None
 
     # ---------------------------------------------------------- escritura
     def guardar(self, padre, nombre, datos, mime="application/json"):
@@ -176,18 +188,59 @@ class Drive:
 
 EQUIPO = "jlflashcon"
 RAIZ_DRIVE = "m\u00fasicon"
-RUIDO = re.compile(r"\s*[\(\[][^\)\]]*\b(official|oficial|video|videoclip|v\u00eddeo|audio|lyrics?|letra|"
+RUIDO = re.compile(r"\s*[\(\[](?![^\)\]]*\b(live|directo|en vivo|acoustic|ac[u\u00fa]stico|remix|unplugged)\b)"
+                   r"[^\)\]]*\b(official|oficial|video|videoclip|v\u00eddeo|audio|lyrics?|letra|"
                    r"visualizer|remaster(ed|izado)?|hd|4k|mv)\b[^\)\]]*[\)\]]", re.I)
 _cerrojo_catalogo = threading.Lock()
 
-
-def _limpio(s):
-    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", s or "").strip(" .")[:100] or "Sin nombre"
+# ---------- misma cancion = un solo fichero en Drive (regla copiada de Musicon/duplicados.py)
+MARGEN = 7                       # segundos de diferencia que aun se consideran la misma grabacion
+_RUIDO_CLAVE = re.compile(r"[\(\[][^\)\]]*\b(official|oficial|video|videoclip|audio|lyrics?|letra|visualizer|"
+                    r"remaster(ed|izado)?|hd|4k|mv|feat|ft|featuring)\b[^\)\]]*[\)\]]")
+_OTRA_VERSION = re.compile(r"\b(live|directo|en vivo|unplugged|concert|concierto|acoustic|acustico|demos?|"
+                           r"remix(es|ed)?|beeb|karaoke|instrumental)\b")
+_SIN_ARTISTA = {"artistadesconocido", "variosartistas", "unknownartist", "variousartists", "desconocido", "unknown"}
+_SIN_TITULO = re.compile(r"(track|pista|audiotrack|audio|untitled|sintitulo)?\d*")
+_SIN_ALBUM = {"", "sueltas", "sinalbum", "unknownalbum", "albumdesconocido"}
 
 
 def _llano(s):
     s = unicodedata.normalize("NFD", s or "")
-    return "".join(c for c in s if not unicodedata.combining(c)).casefold().strip()
+    return "".join(c for c in s if not unicodedata.combining(c)).lower().strip()
+
+
+def compacto(s):
+    return "".join(c for c in _llano(s) if c.isalpha() or c.isdecimal())
+
+
+def clave_cancion(artista, titulo, album=""):
+    """Clave de artista + titulo, o "" si no hay datos para saber si es la misma cancion.
+    En un directo, remezcla, etc. entra tambien el album: es otra grabacion."""
+    a, t = _llano(artista), _llano(titulo)
+    a = re.split(r"\s+(?:feat|ft|featuring)\b\.?", a)[0].strip()
+    if a and t.startswith(a + " - "):
+        t = t[len(a) + 3:]
+    notas = " ".join(re.findall(r"[\(\[][^\)\]]*[\)\]]|\s-\s.*$", t))
+    otra = _OTRA_VERSION.search(_llano(album) + " " + notas)
+    t = _RUIDO_CLAVE.sub("", t)
+    t = re.sub(r"\s(?:feat\.|ft\.|feat|featuring)\s.*$", "", t)
+    t = re.sub(r"\s*\(\d{1,2}\)\s*$", "", t)                      # copia: "tema (1)"
+    t = re.sub(r"^\s*(?:\d{1,3}\s*[-._)]+\s*(?=\D)|0\d\s+)", "", t)  # "04 - tema", "04 tema"
+    a = re.sub(r"^(?:the|los|las|el|la)\s+", "", a)
+    a = re.sub(r"&|\+|\band\b|\by\b", "", a)
+    a, t = compacto(a), compacto(t)
+    if not a or not t or a in _SIN_ARTISTA or _SIN_TITULO.fullmatch(t):
+        return ""
+    version = "x" + compacto(album) if otra else ""
+    return hashlib.sha1(f"{a}|{t}|{version}".encode("utf-8")).hexdigest()[:16]
+
+
+def parecidas(seg1, seg2):
+    return not seg1 or not seg2 or abs(seg1 - seg2) <= MARGEN
+
+
+def _limpio(s):
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", s or "").strip(" .")[:100] or "Sin nombre"
 
 
 def datos_tema(info):
@@ -202,7 +255,9 @@ def datos_tema(info):
             titulo = limpio
             canal = info.get("channel") or info.get("uploader") or ""
             artista = re.sub(r"\s*-\s*Topic$|\s*VEVO$|\s*Official$", "", canal, flags=re.I)
-    artista = artista.split(",")[0].strip() or "Artista desconocido"
+    if not re.search(r"&| and ", artista):              # "Earth, Wind & Fire" es un solo grupo
+        artista = artista.split(",")[0]
+    artista = artista.strip() or "Artista desconocido"
     return _limpio(artista), _limpio(titulo.strip().strip('"')), _limpio(info.get("album") or "Sueltas")
 
 
@@ -244,7 +299,13 @@ def subir_a_musicon(vid, avisar=lambda texto, pct: None, ffmpeg_dir=None):
     base = drive.carpeta("root", RAIZ_DRIVE)
     sistema = drive.carpeta(base, "_sistema")
     fila = [mid, titulo, artista, album, EQUIPO, 0, int(info.get("duration") or 0)]
-    if drive.buscar_tema(mid):
+    clave = clave_cancion(artista, titulo, album)
+    ya = drive.buscar_tema(mid)
+    if not ya:
+        ya = drive.buscar_cancion(clave, fila[6])
+        if ya:                                     # esta con otro tema: se apunta y no se sube
+            drive.propiedades(ya, {"m_" + mid: "1"})
+    if ya:
         _anotar_en_catalogo(drive, sistema, fila)
         return f"Ya estaba en M\u00fasicon: {artista} - {titulo}"
 
@@ -275,8 +336,8 @@ def subir_a_musicon(vid, avisar=lambda texto, pct: None, ffmpeg_dir=None):
         biblio = drive.carpeta(base, "Biblioteca")
         c_art, artista = _carpeta_parecida(drive, biblio, artista)
         c_alb, album = _carpeta_parecida(drive, c_art, album)
-        fid = drive.subir(mp3, f"{titulo}.mp3", c_alb, {"app": "musicon", "mid": mid, "equipo": EQUIPO},
-                          "audio/mpeg", lambda n, t: avisar(f"Subiendo a Drive... {n * 100 // max(1, t)}%",
+        fid = drive.subir(mp3, f"{titulo}.mp3", c_alb, {"app": "musicon", "mid": mid, "equipo": EQUIPO,
+                                                       "cancion": clave, "seg": str(fila[6])}, "audio/mpeg", lambda n, t: avisar(f"Subiendo a Drive... {n * 100 // max(1, t)}%",
                                                             60 + n * 38 // max(1, t)))
     fila[2], fila[3] = artista, album
     try:
