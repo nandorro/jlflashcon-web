@@ -57,10 +57,6 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px}
 @media (max-width:760px){
   .bar3{grid-template-columns:1fr;gap:0}
   .player,.stage{width:100%}
-  #list li{flex-wrap:wrap}
-  #list .t{flex-basis:100%}
-  #list .who{max-width:50%;text-align:left}
-  #list .btns{margin-left:auto}
 }
 .range{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.range label{flex-direction:row;align-items:center;gap:4px;color:var(--ink)}.range input{width:76px;flex:none}
 
@@ -98,4 +94,18 @@ dialog .clip input{width:5.2ch;margin:0;padding:12px 8px;font-size:40px;text-ali
 .stage:fullscreen,.stage:-webkit-full-screen{touch-action:none;overflow:hidden}
 @media (pointer:coarse){
   .stage:fullscreen .player:has(iframe) ~ #touch{display:block}
+}
+/* barra vertical movil: titulo a la izquierda (--f del ancho), autor y botones a la derecha */
+.listwrap{position:relative;--f:.5}
+#list li{gap:14px}
+#list .t{flex:0 0 calc(var(--f) * 100% - 7px)}
+#list .rcol{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end}
+#list .who{flex:0 1 auto;min-width:0;max-width:100%;white-space:nowrap}
+#list .btns{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
+#split{position:absolute;top:0;bottom:0;left:calc(var(--f) * 100% - 11px);width:22px;cursor:col-resize;touch-action:none;z-index:3}
+#split::before{content:"";position:absolute;top:4px;bottom:4px;left:9px;width:4px;border-radius:2px;background:var(--line)}
+#split:hover::before,#split:active::before{background:var(--accent)}
+#list:empty ~ #split{display:none}
+@media (max-width:760px){
+  #list .btns button.iph{min-width:0}
 }

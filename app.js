@@ -189,19 +189,20 @@ function renderList() {
     const t = document.createElement("span"); t.className = "t";
     t.textContent = `${i + 1}. ${e.kind === "playlist" ? "📃 " : ""}${e.title}`;
     li.append(t);
+    const r = document.createElement("div"); r.className = "rcol"; // autor y botones, a la derecha de la barra
     if (e.author) {
       const w = document.createElement("button"); w.className = "who"; w.type = "button";
       w.textContent = "👤 " + e.author;
       const videos = st.source === "search_video";
       w.title = videos ? `Ver todos los vídeos de ${e.author}` : `Ver todas las listas de ${e.author}`;
       w.onclick = () => (videos ? authorVideos(e.author) : authorLists(e.author));
-      li.append(w);
+      r.append(w);
     }
     const b = document.createElement("div"); b.className = "btns";
     const mk = (txt, fn, tip) => { const x = document.createElement("button"); x.type = "button"; x.textContent = txt; x.onclick = fn; if (tip) x.title = tip; b.append(x); return x; };
     if (e.kind === "playlist") mk("📃 Abrir lista", () => openPlaylist(e.id));
     else { mk("▶ Ver", () => play(e.id)); mk("⬇ MP3", () => download([e.id], "mp3")); mk("📱 iPhone", () => askIphone(e.id), "Pregunta el minuto y segundo y descarga 29 segundos en MP3").classList.add("iph"); mk("⬇ MP4", () => download([e.id], "mp4")); }
-    li.append(b);
+    r.append(b); li.append(r);
     li.addEventListener("contextmenu", (ev) => { ev.preventDefault(); rowMenu(ev.clientX, ev.clientY, e); });
     longPress(li, (x, y) => rowMenu(x, y, e));
     ul.append(li);
@@ -559,4 +560,24 @@ window.__jl = { st, search, loadPlaylist, download, play, videoId, playlistId, r
   try { level = Math.min(2, Math.max(0, parseInt(localStorage.getItem("jl_zoom") || "0", 10) || 0)); } catch (e) {}
   $("b-big").onclick = () => { level = (level + 1) % 3; set(level); };
   set(level);
+}
+
+/* ---------- barra vertical movil entre el titulo y los botones ---------- */
+{
+  const wrap = document.getElementById("listwrap"), bar = document.getElementById("split");
+  const clamp = (f) => Math.min(0.85, Math.max(0.15, f));
+  let f = 0.5;
+  try { f = clamp(parseFloat(localStorage.getItem("jl_split")) || 0.5); } catch (e) {}
+  const set = () => wrap.style.setProperty("--f", f);
+  set();
+  let drag = false;
+  bar.addEventListener("pointerdown", (e) => { drag = true; bar.setPointerCapture(e.pointerId); e.preventDefault(); });
+  bar.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const box = wrap.getBoundingClientRect();
+    f = clamp((e.clientX - box.left) / box.width); set();
+  });
+  const end = () => { if (!drag) return; drag = false; try { localStorage.setItem("jl_split", f.toFixed(3)); } catch (e) {} };
+  bar.addEventListener("pointerup", end);
+  bar.addEventListener("pointercancel", end);
 }
