@@ -263,10 +263,45 @@ def datos_tema(info):
 
 def _carpeta_parecida(drive, padre, nombre):
     """Usa la carpeta que ya exista aunque cambien mayusculas o tildes; si no, la crea."""
-    for f in drive.listar(f"'{padre}' in parents and mimeType='{CARPETA}' and trashed=false"):
+    hay = drive.listar(f"'{padre}' in parents and mimeType='{CARPETA}' and trashed=false")
+    for f in hay:
         if _llano(f["name"]) == _llano(nombre):
             return f["id"], f["name"]
+    for f in hay:                        # "Denmark Winter" vale para "Denmark + Winter", sin cambiar el nombre
+        if clave_artista(nombre) and clave_artista(f["name"]) == clave_artista(nombre):
+            return f["id"], nombre
     return drive.carpeta(padre, nombre), nombre
+
+
+def clave_artista(a):
+    """"Denmark + Winter", "Denmark Winter" y "Denmark & Winter" son el mismo artista."""
+    a = re.split(r"\s+(?:feat|ft|featuring)\b\.?", _llano(a))[0].strip()
+    a = re.sub(r"^(?:the|los|las|el|la)\s+", "", a)
+    return compacto(re.sub(r"&|\+|\band\b|\by\b", "", a))
+
+
+def ajustar_artista(drive, sistema, artista, titulo):
+    """(artista, titulo) con el nombre que el artista ya tiene en Musicon, para que no salga suelto."""
+    clave, veces, fusiones = clave_artista(artista), {}, {}
+    for f in drive.listar(f"'{sistema}' in parents and trashed=false", "id,name"):
+        n = f["name"]
+        if n != "artistas.json" and not (n.startswith("catalogo_") and n != f"catalogo_{EQUIPO}.json.gz"):
+            continue
+        cuerpo = drive._pedir("GET", f"{API}/{f['id']}?alt=media")[2]
+        if not cuerpo:
+            continue
+        if n == "artistas.json":
+            fusiones = json.loads(cuerpo).get("fusiones", {})
+        else:
+            for t in json.loads(gzip.decompress(cuerpo)).get("temas", []):
+                if clave and clave_artista(t[2]) == clave:
+                    veces[t[2]] = veces.get(t[2], 0) + 1
+    nombre = max(veces, key=veces.get) if veces else artista
+    nombre = fusiones.get(_llano(nombre), nombre)           # los artistas fusionados desde la APK
+    cola = re.search(r"\s+by\s+(.+)$", titulo, re.I)          # "Silver Bells by Denmark + Winter"
+    if cola and clave_artista(cola.group(1)) == clave_artista(artista):
+        titulo = titulo[:cola.start()].strip() or titulo
+    return _limpio(nombre), titulo
 
 
 def _anotar_en_catalogo(drive, sistema, fila):
@@ -298,6 +333,7 @@ def subir_a_musicon(vid, avisar=lambda texto, pct: None, ffmpeg_dir=None):
     artista, titulo, album = datos_tema(info)
     base = drive.carpeta("root", RAIZ_DRIVE)
     sistema = drive.carpeta(base, "_sistema")
+    artista, titulo = ajustar_artista(drive, sistema, artista, titulo)
     fila = [mid, titulo, artista, album, EQUIPO, 0, int(info.get("duration") or 0)]
     clave = clave_cancion(artista, titulo, album)
     ya = drive.buscar_tema(mid)
