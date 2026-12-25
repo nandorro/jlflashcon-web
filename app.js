@@ -345,9 +345,10 @@ function saveBlob(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-async function downloadOne(id, kind, onProgress, start) {
+async function downloadOne(id, kind, onProgress, start, prefix) {
   const q = new URLSearchParams({ id, kind, q: $("quality").value });
   if (start != null) q.set("start", String(start));
+  if (prefix) q.set("prefix", prefix);
   const r = await fetch(`${st.server}/api/download?${q}`);
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `HTTP ${r.status}`); }
   const total = +r.headers.get("Content-Length") || 0;
@@ -361,7 +362,7 @@ async function downloadOne(id, kind, onProgress, start) {
   saveBlob(new Blob(chunks, { type: kind === "mp4" ? "video/mp4" : "audio/mpeg" }), name);
   return name;
 }
-async function download(ids, kind, start) {
+async function download(ids, kind, start, prefixes) {
   if (!ids.length) return;
   if (!st.server) {
     setStatus("Para descargar necesitas el servidor de jlflashcon (botón ⚙): " +
@@ -378,7 +379,7 @@ async function download(ids, kind, start) {
     try {
       const name = await downloadOne(ids[i], kind, (p) => {
         $("bar").value = Math.round((i * 100 + p) / ids.length); setStatus(`${pre}Recibiendo… ${p}%`);
-      }, start);
+      }, start, prefixes && prefixes[i]);
       ok++; setStatus(`${pre}Guardado: ${name}`);
     } catch (e) { if (!firstErr) firstErr = friendlyError(e.message); }
   }
@@ -460,7 +461,7 @@ if (params.get("list") && PL_RE.test(params.get("list"))) { $("plurl").value = p
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // para las pruebas automaticas
-window.__jl = { st, search, loadPlaylist, download, play, videoId, playlistId, renderList, apiSearch };
+window.__jl = { st, setStatus, friendlyError, fetchJson, search, loadPlaylist, download, play, videoId, playlistId, renderList, apiSearch };
 })();
 
 

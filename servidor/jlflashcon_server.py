@@ -228,8 +228,8 @@ def watch_file(vid, quality):
 
 # ---------------------------------------------------------------- descarga
 
-def download(vid, kind, quality, folder, with_id=False, start=60):
-    name = "%(title).100s [%(id)s].%(ext)s" if with_id else "%(title).100s.%(ext)s"
+def download(vid, kind, quality, folder, with_id=False, start=60, prefix=""):
+    name = prefix.replace("%", "") + ("%(title).100s [%(id)s].%(ext)s" if with_id else "%(title).100s.%(ext)s")
     opts = {"outtmpl": str(Path(folder) / name), "noplaylist": True, "quiet": True,
             "no_warnings": True, "windowsfilenames": True}
     if kind in ("mp3", "iphone"):
@@ -335,6 +335,20 @@ class Handler(BaseHTTPRequestHandler):
                 propio = Path(__file__).resolve().parent / "ffmpeg" / "bin"
                 return self.json(200, {"message": musicon_drive.subir_a_musicon(
                     q["id"], ffmpeg_dir=propio if propio.exists() else None)})
+            if u.path == "/api/cursos":
+                import cursos
+                tema = q.get("q", "").strip()
+                if not tema:
+                    return self.json(400, {"error": "Escribe el tipo de curso"})
+                orden = q.get("orden", "reciente") if q.get("orden") in cursos.ORDENES else "reciente"
+                return self.json(200, {"series": cursos.buscar_series(
+                    tema, min(60, max(5, int(q.get("n", "30") or 30))), max(1, int(q.get("min", "3") or 3)), orden)})
+            if u.path == "/api/serie":
+                import cursos
+                if not PL_RE.match(q.get("id", "")):
+                    return self.json(400, {"error": "Identificador de serie no válido"})
+                titulo, vids = cursos.videos_de_serie(q["id"])
+                return self.json(200, {"title": titulo, "videos": [{"id": a, "title": b, "dur": c} for a, b, c in vids]})
             if u.path == "/api/download":
                 return self.do_download(q)
             return self.json(404, {"error": "no existe"})
@@ -382,7 +396,7 @@ class Handler(BaseHTTPRequestHandler):
         tmp = tempfile.mkdtemp(prefix="jlflash_")
         try:
             f = download(vid, kind, q.get("q", "1080p"), tmp, with_id=q.get("named") == "1",
-                         start=int(q.get("start", "60") or 60))
+                         start=int(q.get("start", "60") or 60), prefix=q.get("prefix", "")[:12])
             size = f.stat().st_size
             self.send_response(200)
             self.cors()

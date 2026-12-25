@@ -109,3 +109,27 @@ dialog .clip input{width:5.2ch;margin:0;padding:12px 8px;font-size:40px;text-ali
 @media (max-width:760px){
   #list .btns button.iph{min-width:0}
 }
+
+/* ---------- ventana Cursos (pantalla propia con flecha para volver) ---------- */
+#cursos{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:0 16px 24px}
+#cursos[hidden]{display:none}
+.cur-top{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);padding:12px 0;z-index:2}
+.cur-top h2{margin:0;font-size:20px;flex:1}
+.cur-top button{font-size:20px;padding:6px 14px}
+.cur-form{display:flex;gap:6px;margin:0 0 8px}
+.cur-opts,.cur-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.cur-opts label,.cur-row label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.cur-opts input[type=number],.cur-row input[type=number]{width:70px;flex:none}
+.cur-row input:not([type]),.cur-row input[type=text]{flex:1;min-width:160px}
+.cur-list{display:flex;flex-direction:column;gap:6px}
+.cur-card{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.cur-card .tx{flex:1;min-width:200px}
+.cur-card .tx small{display:block;color:var(--muted)}
+.cur-card .bt{display:flex;gap:6px;flex-wrap:wrap}
+#cur-videos{list-style:none;margin:0 0 8px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);max-height:50vh;overflow:auto}
+#cur-videos li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+#cur-videos li:last-child{border-bottom:0}
+#cur-videos .n{color:var(--muted);min-width:2.2em}
+#cur-videos .t{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+#cur-videos .d{color:var(--muted);font-size:12px}
+#cur-videos input[type=checkbox]{width:20px;height:20px;flex:none}

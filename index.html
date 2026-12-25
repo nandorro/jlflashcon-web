@@ -17,6 +17,7 @@
   <div class="head-right">
     <span id="srv" class="chip" title="Estado del servidor de descargas">…</span>
     <button id="b-settings" title="Servidor de descargas">⚙</button>
+    <button id="b-cursos" title="Buscar cursos (series) de YouTube, del más moderno al más antiguo">🎓 Cursos</button>
     <button id="b-new" title="Abrir otra ventana para descargar a la vez">🗗 Nueva ventana</button>
     <button id="b-cmp" title="Comparar una carpeta con los vídeos de un canal">📂 Comparador</button>
   </div>
@@ -90,6 +91,51 @@
 <div id="menu" class="ctx" hidden></div>
 <div id="hist" class="ctx" hidden></div>
 
+<section id="cursos" hidden aria-label="Cursos">
+  <header class="cur-top">
+    <button id="cur-back" title="Volver" aria-label="Volver">←</button>
+    <h2 id="cur-title">🎓 Cursos</h2>
+    <button id="cur-fs" title="Cerrar" aria-label="Cerrar" hidden>✕</button>
+  </header>
+  <form id="cur-form" class="cur-form">
+    <input id="cur-q" placeholder="¿Qué tipo de curso? (python, cocina, inglés, guitarra…)" autocomplete="off">
+    <button type="submit" id="cur-go">🔎 Buscar</button>
+  </form>
+  <div class="cur-opts">
+    <label>Orden
+      <select id="cur-orden">
+        <option value="reciente">Más reciente primero</option>
+        <option value="antiguo">Más antiguo primero</option>
+        <option value="videos">Más vídeos primero</option>
+        <option value="az">Título A-Z</option>
+      </select>
+    </label>
+    <label>Mín. vídeos <input id="cur-min" type="number" min="1" max="500" value="3"></label>
+    <label>Series <input id="cur-n" type="number" min="5" max="60" value="30"></label>
+    <label class="chk"><input type="checkbox" id="cur-num" checked> Numerar (01 - …)</label>
+  </div>
+  <p id="cur-msg" class="muted" role="status">Escribe el tipo de curso que quieres. Salen las series de la más moderna a la más antigua.</p>
+  <div id="cur-list" class="cur-list"></div>
+  <div id="cur-detail" class="cur-detail" hidden>
+    <div id="cur-head"></div>
+    <div class="cur-row">
+      <input id="cur-filter" placeholder="Filtrar los vídeos por título…">
+      <label class="chk"><input type="checkbox" id="cur-inv"> Orden inverso</label>
+    </div>
+    <ul id="cur-videos"></ul>
+    <div class="cur-row">
+      <button id="cur-all">☑ Todos</button><button id="cur-none">☐ Ninguno</button><button id="cur-flip">⇄ Invertir</button>
+      <label>ab <input id="cur-ab" type="number" min="1" value="1"></label>
+      <label>bis <input id="cur-bis" type="number" min="1" value="1"></label>
+      <button id="cur-range">Marcar rango</button>
+    </div>
+    <div class="cur-row">
+      <button id="cur-sel-mp4">⬇ Marcados en MP4</button><button id="cur-sel-mp3">⬇ Marcados en MP3</button>
+      <button id="cur-ser-mp4">⬇ Toda la serie en MP4</button><button id="cur-ser-mp3">⬇ Toda la serie en MP3</button>
+    </div>
+  </div>
+</section>
+
 <dialog id="dlg-iph">
   <form method="dialog">
     <h2>📱 iPhone</h2>
@@ -142,5 +188,6 @@
 
 <script src="app.js"></script>
 <script src="comparador.js"></script>
+<script src="cursos.js"></script>
 </body>
 </html>
